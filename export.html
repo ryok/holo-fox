@@ -1,0 +1,49 @@
+<!doctype html><meta charset="utf-8"><title>Footprint Score · export</title>
+<!-- 1 フレームずつ（t = フレーム番号/60）描いて H.264 にし、out/ に保存する（node serve.mjs が受け取る）。音は node render-audio.mjs の WAV を ffmpeg で合わせる
+     ?w=1080&h=1080&sec=（省略で全長）&name=square -->
+<body style="margin:0;background:#000">
+<canvas id="c"></canvas>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import { createWork } from './main.js';
+import { muxMp4 } from './mp4.js';
+const q = new URLSearchParams(location.search);
+const W = Number(q.get('w') || 1080), H = Number(q.get('h') || 1080), FPS = 60, TS = 6000;
+const canvas = document.getElementById('c');
+const work = await createWork(canvas);
+work.resize(W, H);
+// 実行時に狐の動きから作った楽譜が、リポジトリの score.json と同じか
+const saved = await (await fetch('./score.json', { cache: 'no-store' })).json();
+const same = JSON.stringify(saved.notes) === JSON.stringify(work.score.notes) && JSON.stringify(saved.steps) === JSON.stringify(work.score.steps);
+const sec = Number(q.get('sec') || work.total), total = Math.round(sec * FPS);
+let codec = null;
+for (const c of ['avc1.640033', 'avc1.64002A', 'avc1.4D0033']) {
+  const cfg = { codec: c, width: W, height: H, bitrate: 28e6, framerate: FPS, avc: { format: 'avc' } };
+  if ((await VideoEncoder.isConfigSupported(cfg)).supported) { codec = cfg; break; }
+}
+const samples = []; let description = null, error = null;
+const enc = new VideoEncoder({
+  output: (chunk, meta) => {
+    if (meta?.decoderConfig?.description && !description) description = new Uint8Array(meta.decoderConfig.description.slice(0));
+    const data = new Uint8Array(chunk.byteLength); chunk.copyTo(data);
+    samples.push({ data, key: chunk.type === 'key', ts: chunk.timestamp });
+  },
+  error: (e) => { error = e; },
+});
+enc.configure(codec);
+window.__exp = { same, total, f: 0, done: false };
+for (let f = 0; f < total; f++) {
+  work.render(f / FPS);
+  const frame = new VideoFrame(canvas, { timestamp: Math.round(f * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
+  enc.encode(frame, { keyFrame: f % (FPS * 2) === 0 }); frame.close();
+  if (error) break;
+  while (enc.encodeQueueSize > 4) await new Promise((r) => setTimeout(r, 0));
+  window.__exp.f = f;
+}
+await enc.flush(); enc.close();
+samples.sort((a, b) => a.ts - b.ts);
+const blob = muxMp4({ width: W, height: H, timescale: TS, samples: samples.map((x) => ({ data: x.data, key: x.key, dur: TS / FPS })), description });
+const name = `${q.get('name') || `${W}x${H}`}-video.mp4`;
+await fetch(`/out/${name}`, { method: 'PUT', body: blob });
+Object.assign(window.__exp, { done: true, frames: samples.length, bytes: blob.size, name, codec: codec.codec, error: error && String(error) });
+</script>

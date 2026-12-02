@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>dump score</title>
+<!-- 狐の動きから楽譜を作り、out/score.json に保存する（node serve.mjs が受け取る）。リポジトリの score.json はこれのコピー -->
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Motion, buildScore } from '../motion.js';
+const m = new Motion(await new GLTFLoader().loadAsync('../assets/Fox.glb'));
+const score = buildScore(m.steps);
+score.speed = m.speed;
+const body = JSON.stringify(score, null, 1);
+await fetch('/out/score.json', { method: 'PUT', body });
+window.__out = { steps: score.steps.length, notes: score.notes.length, bytes: body.length }; window.__done = true;
+</script>

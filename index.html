@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Footprint Score</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #010302; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    color: #7dffb0; font: 14px/1.6 ui-monospace, Menlo, monospace; text-align: center; cursor: pointer; padding: 16px; box-sizing: border-box; background: rgba(0, 0, 0, 0.72); }
+  #start b { font-size: 18px; letter-spacing: .08em; }
+  #start small { color: #3d8f5f; max-width: 520px; }
+  #credit { position: fixed; left: 16px; right: 16px; bottom: 12px; color: #2f6b49; font: 11px/1.5 ui-monospace, Menlo, monospace; pointer-events: none; }
+  #credit a { color: inherit; pointer-events: auto; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="start"><b>FOOTPRINT SCORE</b><span id="msg">loading…</span><small>A fox walks across a grid. Every cell it steps on plays a note, and every footprint plays again each loop, fainter, until it fades.</small></div>
+<div id="credit">RIOKADA · after a video posted by <a href="https://x.com/threejs/status/2127697474056024173">@threejs</a> · Fox: model PixelMannen (CC0), rigging &amp; animation tomkranis (CC BY 4.0), glTF conversion @AsoboStudio &amp; @scurest (CC BY 4.0)</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import { createWork } from './main.js';
+import { renderSong } from './synth.mjs';
+const q = new URLSearchParams(location.search);
+const canvas = document.getElementById('c'), start = document.getElementById('start'), msg = document.getElementById('msg');
+const work = await createWork(canvas);
+window.__work = work;
+const fit = () => work.resize(innerWidth, innerHeight);
+fit(); addEventListener('resize', fit);
+if (q.has('t')) {                                   // 確認用: その時刻の 1 枚
+  start.remove(); work.render(Number(q.get('t'))); window.__ready = true;
+} else {
+  work.render(0.01);
+  msg.textContent = 'click to start (sound on)';
+  window.__ready = true;
+  start.addEventListener('click', async () => {
+    msg.textContent = 'composing…';
+    const ctx = new AudioContext({ sampleRate: 48000 });
+    await new Promise((r) => setTimeout(r, 30));
+    const [L, R] = renderSong(work.score, 48000);
+    const buf = ctx.createBuffer(2, L.length, 48000);
+    buf.copyToChannel(L, 0); buf.copyToChannel(R, 1);
+    start.remove();
+    const play = () => {
+      const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination);
+      const t0 = ctx.currentTime + 0.05; src.start(t0);
+      const frame = () => {
+        const t = ctx.currentTime - t0;
+        if (t >= work.total) return play();          // 終わったら頭から
+        work.render(Math.max(0, t)); requestAnimationFrame(frame);
+      };
+      frame();
+    };
+    play();
+  }, { once: true });
+}
+</script>
+</body>
+</html>

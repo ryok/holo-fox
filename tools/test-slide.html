@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Motion } from '../motion.js';
+const m = new Motion(await new GLTFLoader().loadAsync('../assets/Fox.glb'));
+const v = new THREE.Vector3(), out = {};
+for (const [label, t0] of [['walk', 15], ['run', 30]]) {
+  for (let j = 0; j < 4; j++) {
+    const s = m.steps.find(s => s.t > t0 && s.foot === j);
+    const row = [];
+    for (let d = -0.04; d <= 0.4; d += 0.04) { m.at(s.t + d); m.feet[j].obj.getWorldPosition(v); row.push(`${(Math.hypot(v.x - s.x, v.z - s.z)*100).toFixed(0)}/${(v.y*100).toFixed(0)}`); }
+    out[label + j] = row.join(' ');
+  }
+}
+window.__out = out; window.__done = true;
+</script>

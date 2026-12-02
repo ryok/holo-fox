@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>analyze</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const g = await new GLTFLoader().loadAsync('../assets/Fox.glb');
+const scene = g.scene; scene.updateMatrixWorld(true);
+const mixer = new THREE.AnimationMixer(scene);
+const out = {};
+const ends = ['b_LeftHand_011', 'b_RightHand_08', 'b_LeftFoot02_018', 'b_RightFoot02_022', 'b_Root_00', 'b_Hip_01'];
+for (const clip of g.animations) {
+  mixer.stopAllAction(); const a = mixer.clipAction(clip); a.play();
+  const N = 120, rows = [];
+  for (let i = 0; i <= N; i++) {
+    mixer.setTime(clip.duration * i / N); scene.updateMatrixWorld(true);
+    const r = { t: +(clip.duration * i / N).toFixed(4) };
+    for (const n of ends) { const p = scene.getObjectByName(n).getWorldPosition(new THREE.Vector3()); r[n] = [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)]; }
+    rows.push(r);
+  }
+  out[clip.name] = { dur: clip.duration, rows };
+}
+window.__out = out; window.__done = true;
+</script>

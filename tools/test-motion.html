@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>test motion</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Motion, buildScore, TOTAL, LOOP, BEAT } from '../motion.js';
+const g = await new GLTFLoader().loadAsync('../assets/Fox.glb');
+const t0 = performance.now();
+const m = new Motion(g);
+const ms = performance.now() - t0;
+// 接地中の足の滑り: 着地から 0.12 秒間、足の水平位置がどれだけ動くか
+const v = new THREE.Vector3(), slide = [];
+for (const s of m.steps.filter((_, i) => i % 7 === 0)) {
+  m.at(s.t + 0.12); m.feet[s.foot].obj.getWorldPosition(v);
+  slide.push(+Math.hypot(v.x - s.x, v.z - s.z).toFixed(3));
+}
+const sc = buildScore(m.steps);
+const phase = m.steps.filter(s => s.t < 4 * LOOP).map(s => +(((s.t % BEAT) / BEAT)).toFixed(2) + ':' + s.foot);
+window.__out = { ms: Math.round(ms), speed: m.speed, ts: m.ts, total: TOTAL, steps: m.steps.length, notes: sc.notes.length, slide, phase: phase.slice(0, 24),
+  extent: [Math.min(...m.steps.map(s=>s.x)), Math.max(...m.steps.map(s=>s.x)), Math.min(...m.steps.map(s=>s.z)), Math.max(...m.steps.map(s=>s.z))].map(x=>+x.toFixed(2)),
+  perLoop: Array.from({length: 10}, (_, k) => sc.notes.filter(n => n.t >= k*LOOP && n.t < (k+1)*LOOP).length) };
+window.__done = true;
+</script>
